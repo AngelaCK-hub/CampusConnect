@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Student Registration &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+  <div class="col-md-8 col-lg-6">
+    <div class="cc-card p-4 p-md-5">
+      <div class="mb-4 text-center">
+        <h1 class="h3 fw-bold mb-1">Student Registration</h1>
+        <p class="text-muted small mb-0">Create your student account to discover and register for university events.</p>
+      </div>
+
+      <form method="post" novalidate data-loading-submit>
+        {{ form.hidden_tag() }}
+
+        <div class="mb-3">
+          {{ form.full_name.label(class="form-label fw-semibold") }}
+          {{ form.full_name(class="form-control" + (" is-invalid" if form.full_name.errors else ""), placeholder="e.g. Angela Kasoha", autocomplete="name") }}
+          {% for error in form.full_name.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-3">
+          {{ form.email.label(class="form-label fw-semibold") }}
+          {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else ""), placeholder="student@university.edu", autocomplete="email") }}
+          {% for error in form.email.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            {{ form.password.label(class="form-label fw-semibold") }}
+            {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder="Min 8 chars, letter & number", autocomplete="new-password") }}
+            {% for error in form.password.errors %}
+              <div class="invalid-feedback">{{ error }}</div>
+            {% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.confirm_password.label(class="form-label fw-semibold") }}
+            {{ form.confirm_password(class="form-control" + (" is-invalid" if form.confirm_password.errors else ""), placeholder="Repeat password", autocomplete="new-password") }}
+            {% for error in form.confirm_password.errors %}
+              <div class="invalid-feedback">{{ error }}</div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="d-grid">
+          {{ form.submit(class="btn btn-primary btn-lg fw-semibold") }}
+        </div>
+      </form>
+
+      <hr class="my-4">
+      <p class="text-center small text-muted mb-0">
+        Already have an account?
+        <a href="{{ url_for('auth.login') }}" class="fw-semibold text-decoration-none">Sign in</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

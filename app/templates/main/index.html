@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ config.APP_NAME }} &middot; University Event Platform{% endblock %}
+
+{% block content %}
+<section class="cc-hero mb-5">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-8">
+      <span class="badge bg-light text-primary mb-3 px-3 py-2 fw-semibold">
+        <i class="bi bi-mortarboard-fill me-1"></i>University Event Hub
+      </span>
+      <h1 class="display-5 fw-bold mb-3">Discover Campus Events, Workshops &amp; Academic Talks</h1>
+      <p class="lead text-white-75 mb-4">
+        Browse upcoming university sessions, reserve your seat in seconds, and track your campus participation in one unified platform.
+      </p>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('events.list_events') }}" class="btn btn-light btn-lg fw-semibold text-primary">
+          <i class="bi bi-compass me-1"></i>Explore Events
+        </a>
+        {% if current_user.is_authenticated %}
+          {% if current_user.is_admin %}
+            <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-light btn-lg">
+              Open Admin Dashboard
+            </a>
+          {% else %}
+            <a href="{{ url_for('events.student_dashboard') }}" class="btn btn-outline-light btn-lg">
+              Go to My Dashboard
+            </a>
+          {% endif %}
+        {% else %}
+          <a href="{{ url_for('auth.register') }}" class="btn btn-outline-light btn-lg">
+            Create Student Account
+          </a>
+        {% endif %}
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="row g-3">
+        <div class="col-6 col-lg-12">
+          <div class="cc-hero-stat">
+            <div class="small text-white-75">Active &amp; Upcoming Events</div>
+            <div class="fs-2 fw-bold">{{ upcoming_count }}</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-12">
+          <div class="cc-hero-stat">
+            <div class="small text-white-75">Confirmed Registrations</div>
+            <div class="fs-2 fw-bold">{{ active_registrations_count }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="h4 fw-bold mb-1">Upcoming &amp; Featured Events</h2>
+      <p class="text-muted small mb-0">Live availability across academic, career, and student life categories.</p>
+    </div>
+    <a href="{{ url_for('events.list_events') }}" class="btn btn-outline-primary btn-sm">
+      View All Events <i class="bi bi-arrow-right ms-1"></i>
+    </a>
+  </div>
+
+  {% if featured_events %}
+    <div class="row g-4">
+      {% for event in featured_events %}
+        {% include "partials/_event_card.html" %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="cc-empty-state">
+      <i class="bi bi-calendar-x d-block mb-2"></i>
+      <h3 class="h5 fw-bold">No upcoming events published yet</h3>
+      <p class="text-muted mb-0">Check back soon or contact your campus event administrator.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,218 @@
+/* CampusConnect Design System - Built on Bootstrap 5 */
+
+:root {
+  --cc-navy: #0f2537;
+  --cc-navy-light: #1a3a54;
+  --cc-primary: #2563eb;
+  --cc-primary-hover: #1d4ed8;
+  --cc-surface: #f4f7fb;
+  --cc-card: #ffffff;
+  --cc-border: #e2e8f0;
+  --cc-text: #0f172a;
+  --cc-muted: #475569;
+  --cc-radius: 0.85rem;
+  --cc-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --cc-shadow-md: 0 8px 24px rgba(15, 37, 55, 0.08);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--cc-surface);
+  color: var(--cc-text);
+  display: flex;
+  flex-direction: column;
+  line-height: 1.55;
+}
+
+h1, h2, h3, h4, h5, .navbar-brand {
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  letter-spacing: -0.015em;
+}
+
+main {
+  flex: 1 0 auto;
+}
+
+/* Navbar */
+.cc-navbar {
+  background-color: var(--cc-navy);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cc-navbar .navbar-brand {
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: #ffffff;
+}
+
+.cc-navbar .nav-link {
+  color: rgba(255, 255, 255, 0.82);
+  font-weight: 500;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.5rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cc-navbar .nav-link:hover,
+.cc-navbar .nav-link.active {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Hero Section */
+.cc-hero {
+  background: linear-gradient(135deg, var(--cc-navy) 0%, #1d4ed8 100%);
+  color: #ffffff;
+  border-radius: 1.15rem;
+  padding: 3rem 2.25rem;
+  box-shadow: var(--cc-shadow-md);
+}
+
+.cc-hero-stat {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0.85rem;
+  padding: 1rem 1.25rem;
+}
+
+/* Cards */
+.cc-card {
+  background-color: var(--cc-card);
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-radius);
+  box-shadow: var(--cc-shadow-sm);
+}
+
+.cc-event-card {
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  height: 100%;
+}
+
+.cc-event-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--cc-shadow-md);
+}
+
+.cc-kpi-card {
+  border-left: 4px solid var(--cc-primary);
+}
+
+.cc-kpi-card.kpi-success {
+  border-left-color: #059669;
+}
+
+.cc-kpi-card.kpi-warning {
+  border-left-color: #d97706;
+}
+
+.cc-kpi-card.kpi-info {
+  border-left-color: #0284c7;
+}
+
+.cc-kpi-value {
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: var(--cc-navy);
+  line-height: 1.15;
+}
+
+/* Status Badges */
+.cc-badge {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.35em 0.72em;
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.cc-badge-upcoming {
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.cc-badge-ongoing {
+  background-color: #d1fae5;
+  color: #065f46;
+}
+
+.cc-badge-completed {
+  background-color: #e2e8f0;
+  color: #334155;
+}
+
+.cc-badge-cancelled {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.cc-badge-full {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.cc-badge-draft {
+  background-color: #f1f5f9;
+  color: #475569;
+  border: 1px dashed #94a3b8;
+}
+
+.cc-badge-category {
+  background-color: #eef2ff;
+  color: #3730a3;
+}
+
+/* Capacity Progress */
+.cc-progress {
+  height: 0.5rem;
+  background-color: #e2e8f0;
+  border-radius: 999px;
+}
+
+/* Empty State */
+.cc-empty-state {
+  text-align: center;
+  padding: 3rem 1.5rem;
+  background-color: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: var(--cc-radius);
+}
+
+.cc-empty-state i {
+  font-size: 2.5rem;
+  color: #94a3b8;
+}
+
+/* Tables */
+.cc-table th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cc-muted);
+  background-color: #f8fafc;
+  border-bottom-width: 1px;
+}
+
+/* Footer */
+.cc-footer {
+  background-color: #ffffff;
+  border-top: 1px solid var(--cc-border);
+  color: var(--cc-muted);
+  font-size: 0.875rem;
+}
+
+/* Accessibility focus rings */
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+a:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.35);
+  outline-offset: 2px;
+}

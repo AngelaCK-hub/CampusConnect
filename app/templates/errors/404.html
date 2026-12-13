@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found &middot; {{ config.APP_NAME }}{% endblock %}
+{% block content %}
+<div class="cc-card p-5 text-center mx-auto my-4" style="max-width: 560px;">
+  <div class="display-6 fw-bold text-primary mb-2">404</div>
+  <h1 class="h4 fw-bold mb-2">Resource Not Found</h1>
+  <p class="text-muted mb-4">The page or event you requested could not be found or is no longer available.</p>
+  <div class="d-flex justify-content-center gap-2">
+    <a href="{{ url_for('events.list_events') }}" class="btn btn-primary">Browse Events</a>
+    <a href="{{ url_for('main.index') }}" class="btn btn-outline-secondary">Home</a>
+  </div>
+</div>
+{% endblock %}

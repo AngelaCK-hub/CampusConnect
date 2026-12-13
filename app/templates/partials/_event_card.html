@@ -1,0 +1,73 @@
+<div class="col-md-6 col-lg-4">
+  <article class="card cc-card cc-event-card">
+    <div class="card-body d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <span class="cc-badge cc-badge-category">{{ event.category }}</span>
+        <div class="d-flex flex-wrap gap-1 justify-content-end">
+          <span class="cc-badge cc-badge-{{ event.display_status }}">
+            {{ event.display_status_label }}
+          </span>
+          {% if event.display_status == 'ongoing' and event.is_full %}
+            <span class="cc-badge cc-badge-full">Fully Booked</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <h3 class="h5 card-title fw-bold mb-2">
+        <a href="{{ url_for('events.detail', event_id=event.id) }}" class="text-decoration-none text-dark stretched-link">
+          {{ event.title }}
+        </a>
+      </h3>
+
+      <p class="card-text text-muted small mb-3">
+        {{ event.description[:125] }}{% if event.description|length > 125 %}...{% endif %}
+      </p>
+
+      <ul class="list-unstyled small text-secondary mb-3 mt-auto">
+        <li class="mb-1">
+          <i class="bi bi-calendar-event me-2 text-primary"></i>
+          {{ event.start_datetime.strftime('%b %d, %Y &middot; %H:%M')|safe }}
+        </li>
+        <li class="mb-1">
+          <i class="bi bi-geo-alt me-2 text-primary"></i>
+          {{ event.venue }}
+        </li>
+        <li>
+          <i class="bi bi-people me-2 text-primary"></i>
+          {% if event.status == 'cancelled' %}
+            Registration closed
+          {% elif event.is_full %}
+            0 of {{ event.capacity }} spaces left
+          {% else %}
+            {{ event.available_spaces }} of {{ event.capacity }} spaces available
+          {% endif %}
+        </li>
+      </ul>
+
+      {% set occupied_pct = ((event.active_registrations_count / event.capacity) * 100)|round|int if event.capacity > 0 else 0 %}
+      <div class="progress cc-progress mb-2" aria-label="Seat occupancy">
+        <div
+          class="progress-bar {% if event.is_full %}bg-warning{% else %}bg-primary{% endif %}"
+          role="progressbar"
+          style="width: {{ [occupied_pct, 100]|min }}%"
+          aria-valuenow="{{ occupied_pct }}"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        ></div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center pt-1">
+        {% if registered_event_ids is defined and event.id in registered_event_ids %}
+          <span class="badge bg-success-subtle text-success border border-success-subtle">
+            <i class="bi bi-check-circle-fill me-1"></i>Registered
+          </span>
+        {% else %}
+          <span class="small text-muted">View details</span>
+        {% endif %}
+        <span class="small fw-semibold text-primary position-relative" style="z-index: 2;">
+          Details <i class="bi bi-arrow-right"></i>
+        </span>
+      </div>
+    </div>
+  </article>
+</div>

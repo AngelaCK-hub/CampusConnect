@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Sign In &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+  <div class="col-md-7 col-lg-5">
+    <div class="cc-card p-4 p-md-5">
+      <div class="mb-4 text-center">
+        <h1 class="h3 fw-bold mb-1">Welcome Back</h1>
+        <p class="text-muted small mb-0">Sign in to manage your CampusConnect events and registrations.</p>
+      </div>
+
+      <form method="post" novalidate data-loading-submit>
+        {{ form.hidden_tag() }}
+
+        <div class="mb-3">
+          {{ form.email.label(class="form-label fw-semibold") }}
+          {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else ""), placeholder="student@university.edu", autocomplete="email") }}
+          {% for error in form.email.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-3">
+          {{ form.password.label(class="form-label fw-semibold") }}
+          {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder="Enter your password", autocomplete="current-password") }}
+          {% for error in form.password.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-4 form-check">
+          {{ form.remember_me(class="form-check-input") }}
+          {{ form.remember_me.label(class="form-check-label small text-muted") }}
+        </div>
+
+        <div class="d-grid">
+          {{ form.submit(class="btn btn-primary btn-lg fw-semibold") }}
+        </div>
+      </form>
+
+      <hr class="my-4">
+      <p class="text-center small text-muted mb-0">
+        New student?
+        <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create a student account</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
