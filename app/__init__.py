@@ -67,8 +67,22 @@ def create_app(
     _register_error_handlers(app)
     _register_security_headers(app)
     _register_cli_commands(app)
+    _register_template_helpers(app)
 
     return app
+
+
+def _register_template_helpers(app: Flask) -> None:
+    """Register reusable Jinja2 template helper functions."""
+    from flask import request, url_for
+
+    def page_url(page_num: int) -> str:
+        params = dict(request.view_args or {})
+        params.update(request.args.to_dict())
+        params["page"] = page_num
+        return url_for(request.endpoint, **params)
+
+    app.jinja_env.globals["page_url"] = page_url
 
 
 def _register_error_handlers(app: Flask) -> None:

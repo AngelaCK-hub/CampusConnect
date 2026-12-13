@@ -1,4 +1,4 @@
-"""WTForms definitions for administrator event management."""
+"""WTForms definitions for administrator event management and announcements."""
 
 from flask_wtf import FlaskForm
 from wtforms import (
@@ -26,6 +26,11 @@ class EventForm(FlaskForm):
     category = SelectField(
         "Category",
         validators=[DataRequired(message="Please choose a category.")],
+        choices=[],
+    )
+    department = SelectField(
+        "Department / Audience",
+        validators=[DataRequired(message="Please choose an audience.")],
         choices=[],
     )
     venue = StringField(
@@ -76,3 +81,23 @@ class EventForm(FlaskForm):
             and field.data <= self.start_datetime.data
         ):
             raise ValidationError("End date and time must be after the start date and time.")
+
+
+class AnnouncementForm(FlaskForm):
+    """Publish an update or schedule change notice to event participants."""
+
+    title = StringField(
+        "Announcement Title",
+        validators=[
+            DataRequired(message="Announcement title is required."),
+            Length(min=3, max=140, message="Title must be 3 to 140 characters."),
+        ],
+    )
+    message = TextAreaField(
+        "Message",
+        validators=[
+            DataRequired(message="Announcement message is required."),
+            Length(min=5, message="Message must be at least 5 characters."),
+        ],
+    )
+    submit = SubmitField("Post Announcement")

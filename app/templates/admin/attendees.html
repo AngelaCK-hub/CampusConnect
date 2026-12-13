@@ -2,17 +2,28 @@
 {% block title %}Attendees &middot; {{ event.title }} &middot; {{ config.APP_NAME }}{% endblock %}
 
 {% block content %}
-<div class="mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3">
   <a href="{{ url_for('admin.events') }}" class="text-decoration-none small text-muted">
     <i class="bi bi-arrow-left me-1"></i>Back to Manage Events
   </a>
+  <div class="d-flex gap-2">
+    {% if event.status == 'published' %}
+      <a href="{{ url_for('admin.checkin_desk', event_id=event.id) }}" class="btn btn-sm btn-success">
+        <i class="bi bi-qr-code-scan me-1"></i>QR Check-In Desk
+      </a>
+    {% endif %}
+    <a href="{{ url_for('admin.export_attendees', event_id=event.id) }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-download me-1"></i>Export CSV
+    </a>
+  </div>
 </div>
 
 <div class="cc-card p-4 mb-4">
   <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
     <div>
-      <div class="d-flex align-items-center gap-2 mb-2">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
         <span class="cc-badge cc-badge-category">{{ event.category }}</span>
+        <span class="badge bg-light text-secondary border">{{ event.department }}</span>
         <span class="cc-badge cc-badge-{{ event.display_status }}">{{ event.display_status_label }}</span>
       </div>
       <h1 class="h3 fw-bold mb-1">{{ event.title }}</h1>
@@ -24,7 +35,10 @@
     </div>
     <div class="text-md-end">
       <div class="small text-muted">Capacity Filled</div>
-      <div class="fs-3 fw-bold">{{ active_registrations|length }} / {{ event.capacity }}</div>
+      <div class="fs-3 fw-bold">{{ active_total }} / {{ event.capacity }}</div>
+      {% if waitlisted_registrations %}
+        <div class="small text-warning-emphasis">{{ waitlisted_registrations|length }} on waitlist</div>
+      {% endif %}
     </div>
   </div>
 </div>
@@ -51,13 +65,55 @@
 </div>
 
 <section class="mb-5">
-  <h2 class="h5 fw-bold mb-3">Registered Attendees ({{ active_registrations|length }})</h2>
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <h2 class="h5 fw-bold mb-0">Registered Attendees ({{ active_total }})</h2>
+    <form method="get" action="{{ url_for('admin.attendees', event_id=event.id) }}" class="d-flex gap-2">
+      <input
+        type="text"
+        name="q"
+        class="form-control form-control-sm"
+        value="{{ attendee_query }}"
+        placeholder="Search attendee name or email..."
+      >
+      <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+    </form>
+  </div>
+
   {% if active_registrations %}
     <div class="cc-card overflow-hidden">
+      {% if event.status == 'published' %}
+        <form method="post" action="{{ url_for('admin.bulk_attendance', event_id=event.id) }}" id="bulk-attendance-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="p-3 bg-light border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <span class="small fw-semibold text-muted">Bulk Actions:</span>
+              <button type="submit" name="bulk_action" value="present" class="btn btn-sm btn-outline-success">Mark Selected Present</button>
+              <button type="submit" name="bulk_action" value="absent" class="btn btn-sm btn-outline-danger">Mark Selected Absent</button>
+              <button type="submit" name="bulk_action" value="pending" class="btn btn-sm btn-outline-secondary">Reset Selected</button>
+            </div>
+            {% if pending_count > 0 %}
+              <button
+                type="submit"
+                name="bulk_action"
+                value="mark_pending_absent"
+                class="btn btn-sm btn-warning"
+              >
+                Mark All Pending ({{ pending_count }}) Absent
+              </button>
+            {% endif %}
+          </div>
+        </form>
+      {% endif %}
+
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 cc-table">
           <thead>
             <tr>
+              {% if event.status == 'published' %}
+                <th style="width: 38px;">
+                  <input type="checkbox" class="form-check-input" id="select-all-attendees" aria-label="Select all attendees">
+                </th>
+              {% endif %}
               <th>Student Name</th>
               <th>Email</th>
               <th>Registered On</th>
@@ -68,6 +124,18 @@
           <tbody>
             {% for reg in active_registrations %}
               <tr>
+                {% if event.status == 'published' %}
+                  <td>
+                    <input
+                      type="checkbox"
+                      class="form-check-input attendee-checkbox"
+                      name="registration_ids"
+                      value="{{ reg.id }}"
+                      form="bulk-attendance-form"
+                      aria-label="Select {{ reg.user.full_name }}"
+                    >
+                  </td>
+                {% endif %}
                 <td class="fw-semibold">{{ reg.user.full_name }}</td>
                 <td class="small text-muted">{{ reg.user.email }}</td>
                 <td class="small">{{ reg.registration_date.strftime('%b %d, %Y %H:%M') }}</td>
@@ -115,14 +183,75 @@
         </table>
       </div>
     </div>
+    {% include "partials/_pagination.html" %}
   {% else %}
     <div class="cc-empty-state">
       <i class="bi bi-people d-block mb-2"></i>
-      <h3 class="h5 fw-bold">No active attendees yet</h3>
-      <p class="text-muted mb-0">Students who register for this event will appear here.</p>
+      <h3 class="h5 fw-bold">No matching active attendees</h3>
+      <p class="text-muted mb-0">Registered students will appear here.</p>
     </div>
   {% endif %}
 </section>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="cc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-megaphone me-1 text-primary"></i>Post Event Announcement</h2>
+      <form method="post" action="{{ url_for('admin.create_announcement', event_id=event.id) }}" class="mb-3">
+        {{ announcement_form.hidden_tag() }}
+        <div class="mb-2">
+          {{ announcement_form.title.label(class="form-label small fw-semibold") }}
+          {{ announcement_form.title(class="form-control form-control-sm", placeholder="e.g. Room Change Notice") }}
+        </div>
+        <div class="mb-2">
+          {{ announcement_form.message.label(class="form-label small fw-semibold") }}
+          {{ announcement_form.message(class="form-control form-control-sm", rows="2", placeholder="Update details sent to all registered and waitlisted students...") }}
+        </div>
+        {{ announcement_form.submit(class="btn btn-sm btn-primary") }}
+      </form>
+      {% if announcements %}
+        <div class="border-top pt-3 d-flex flex-column gap-2">
+          {% for notice in announcements %}
+            <div class="small">
+              <strong>{{ notice.title }}</strong> &middot; <span class="text-muted">{{ notice.created_at.strftime('%b %d, %H:%M') }}</span>
+              <div class="text-secondary">{{ notice.message }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="cc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-hourglass-split me-1 text-warning"></i>Waitlist Queue ({{ waitlisted_registrations|length }})</h2>
+      {% if waitlisted_registrations %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 cc-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Student</th>
+                <th>Joined</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for reg in waitlisted_registrations %}
+                <tr>
+                  <td class="small fw-semibold">{{ loop.index }}</td>
+                  <td class="small">{{ reg.user.full_name }} ({{ reg.user.email }})</td>
+                  <td class="small text-muted">{{ reg.registration_date.strftime('%b %d, %H:%M') }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No students are currently waiting for a spot.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
 
 {% if cancelled_registrations %}
   <section>

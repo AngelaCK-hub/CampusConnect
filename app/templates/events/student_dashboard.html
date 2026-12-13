@@ -5,7 +5,7 @@
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
   <div>
     <h1 class="h3 fw-bold mb-1">Student Dashboard</h1>
-    <p class="text-muted mb-0">Welcome back, {{ current_user.full_name }}. Manage your upcoming sessions and participation.</p>
+    <p class="text-muted mb-0">Welcome back, {{ current_user.full_name }}. Manage your upcoming sessions, waitlist, and saved events.</p>
   </div>
   <div class="d-flex gap-2">
     <a href="{{ url_for('events.history') }}" class="btn btn-outline-secondary">
@@ -26,8 +26,8 @@
   </div>
   <div class="col-6 col-lg-3">
     <div class="cc-card cc-kpi-card kpi-info p-3">
-      <div class="small text-muted fw-semibold">Active Registrations</div>
-      <div class="cc-kpi-value mt-1">{{ active_count }}</div>
+      <div class="small text-muted fw-semibold">Waitlisted</div>
+      <div class="cc-kpi-value mt-1">{{ waitlisted_count }}</div>
     </div>
   </div>
   <div class="col-6 col-lg-3">
@@ -38,8 +38,8 @@
   </div>
   <div class="col-6 col-lg-3">
     <div class="cc-card cc-kpi-card kpi-warning p-3">
-      <div class="small text-muted fw-semibold">Cancelled</div>
-      <div class="cc-kpi-value mt-1">{{ cancelled_count }}</div>
+      <div class="small text-muted fw-semibold">Saved Bookmarks</div>
+      <div class="cc-kpi-value mt-1">{{ bookmarked_events|length }}</div>
     </div>
   </div>
 </div>
@@ -78,9 +78,12 @@
                 </td>
                 <td class="small text-capitalize">{{ reg.attendance_status }}</td>
                 <td class="text-end">
-                  <div class="d-inline-flex gap-2">
-                    <a href="{{ url_for('events.detail', event_id=reg.event.id) }}" class="btn btn-sm btn-outline-primary">
-                      Details
+                  <div class="d-inline-flex gap-1">
+                    <a href="{{ url_for('events.checkin_pass', registration_id=reg.id) }}" class="btn btn-sm btn-outline-primary" title="QR Check-In Pass">
+                      <i class="bi bi-qr-code"></i> Pass
+                    </a>
+                    <a href="{{ url_for('events.download_ics', event_id=reg.event.id) }}" class="btn btn-sm btn-outline-secondary" title="Add to Calendar">
+                      <i class="bi bi-calendar-plus"></i>
                     </a>
                     {% if reg.can_cancel %}
                       <form
@@ -110,6 +113,59 @@
     </div>
   {% endif %}
 </section>
+
+{% if waitlisted_registrations %}
+  <section class="mb-5">
+    <h2 class="h5 fw-bold mb-3">Waitlisted Events</h2>
+    <div class="cc-card overflow-hidden">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 cc-table">
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Date &amp; Time</th>
+              <th>Venue</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for reg in waitlisted_registrations %}
+              <tr>
+                <td>
+                  <a href="{{ url_for('events.detail', event_id=reg.event.id) }}" class="fw-semibold text-decoration-none text-dark">
+                    {{ reg.event.title }}
+                  </a>
+                </td>
+                <td class="small">{{ reg.event.start_datetime.strftime('%b %d, %Y %H:%M') }}</td>
+                <td class="small">{{ reg.event.venue }}</td>
+                <td class="text-end">
+                  {% if reg.can_cancel %}
+                    <form method="post" action="{{ url_for('events.cancel', registration_id=reg.id) }}" class="d-inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="next" value="{{ url_for('events.student_dashboard') }}">
+                      <button type="submit" class="btn btn-sm btn-outline-danger">Leave Waitlist</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+{% endif %}
+
+{% if bookmarked_events %}
+  <section class="mb-5">
+    <h2 class="h5 fw-bold mb-3">Saved Events</h2>
+    <div class="row g-4">
+      {% for event in bookmarked_events %}
+        {% include "partials/_event_card.html" %}
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
 
 <section>
   <div class="d-flex justify-content-between align-items-center mb-3">

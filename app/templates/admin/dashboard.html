@@ -7,7 +7,10 @@
     <h1 class="h3 fw-bold mb-1">Administrator Dashboard</h1>
     <p class="text-muted mb-0">Platform overview, event participation analytics, and recent registration activity.</p>
   </div>
-  <div class="d-flex gap-2">
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-outline-secondary">
+      <i class="bi bi-shield-check me-1"></i>Audit Log
+    </a>
     <a href="{{ url_for('admin.events') }}" class="btn btn-outline-secondary">
       <i class="bi bi-kanban me-1"></i>Manage Events
     </a>
@@ -29,7 +32,7 @@
     <div class="cc-card cc-kpi-card kpi-info p-3">
       <div class="small text-muted fw-semibold">Active Registrations</div>
       <div class="cc-kpi-value mt-1">{{ kpis.total_active_registrations }}</div>
-      <div class="small text-muted">Across all published events</div>
+      <div class="small text-muted">{{ kpis.total_waitlisted }} waitlisted across events</div>
     </div>
   </div>
   <div class="col-6 col-lg-3">
@@ -41,9 +44,15 @@
   </div>
   <div class="col-6 col-lg-3">
     <div class="cc-card cc-kpi-card kpi-warning p-3">
-      <div class="small text-muted fw-semibold">Registered Students</div>
+      <div class="small text-muted fw-semibold">Students &amp; Feedback</div>
       <div class="cc-kpi-value mt-1">{{ kpis.total_students }}</div>
-      <div class="small text-muted">{{ kpis.pending_count }} pending check-in</div>
+      <div class="small text-muted">
+        {% if kpis.average_rating %}
+          Avg rating {{ kpis.average_rating }}/5 ({{ kpis.feedback_total }})
+        {% else %}
+          {{ kpis.pending_count }} pending check-in
+        {% endif %}
+      </div>
     </div>
   </div>
 </div>
@@ -123,6 +132,8 @@
                 <td>
                   {% if reg.status == 'registered' %}
                     <span class="badge bg-success-subtle text-success">Registered</span>
+                  {% elif reg.status == 'waitlisted' %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis">Waitlisted</span>
                   {% else %}
                     <span class="badge bg-secondary-subtle text-secondary">Cancelled</span>
                   {% endif %}

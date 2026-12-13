@@ -1,6 +1,7 @@
 """Database models for CampusConnect."""
 
 from datetime import datetime
+import uuid
 
 from flask_login import UserMixin
 from sqlalchemy import CheckConstraint, Index, UniqueConstraint
@@ -12,6 +13,11 @@ from app.extensions import db, login_manager
 def current_time() -> datetime:
     """Return consistent naive local timestamp without microseconds."""
     return datetime.now().replace(microsecond=0)
+
+
+def generate_checkin_token() -> str:
+    """Generate a unique opaque check-in token for QR passes."""
+    return uuid.uuid4().hex
 
 
 class User(UserMixin, db.Model):
@@ -44,6 +50,29 @@ class User(UserMixin, db.Model):
         lazy="dynamic",
         cascade="all, delete-orphan",
     )
+    bookmarks = db.relationship(
+        "Bookmark",
+        back_populates="user",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+    )
+    feedbacks = db.relationship(
+        "EventFeedback",
+        back_populates="user",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+    )
+    notifications = db.relationship(
+        "Notification",
+        back_populates="user",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+    )
+    audit_logs = db.relationship(
+        "AuditLog",
+        back_populates="actor",
+        lazy="dynamic",
+    )
 
     def set_password(self, password: str) -> None:
         """Hash and store the user's password securely."""
@@ -62,6 +91,11 @@ class User(UserMixin, db.Model):
     def is_student(self) -> bool:
         """Return True when the user has student privileges."""
         return self.role == self.ROLE_STUDENT
+
+    @property
+    def unread_notifications_count(self) -> int:
+        """Return count of unread notifications for the user."""
+        return self.notifications.filter_by(is_read=False).count()
 
     def __repr__(self) -> str:
         return f"<User {self.id} {self.email} ({self.role})>"
@@ -100,6 +134,13 @@ class Event(db.Model):
     title = db.Column(db.String(160), nullable=False)
     description = db.Column(db.Text, nullable=False)
     category = db.Column(db.String(60), nullable=False, index=True)
+    department = db.Column(
+        db.String(80),
+        nullable=False,
+        default="All Students",
+        server_default="All Students",
+        index=True,
+    )
     venue = db.Column(db.String(160), nullable=False)
     start_datetime = db.Column(db.DateTime, nullable=False, index=True)
     end_datetime = db.Column(db.DateTime, nullable=False)
@@ -124,11 +165,36 @@ class Event(db.Model):
         lazy="dynamic",
         cascade="all, delete-orphan",
     )
+    bookmarks = db.relationship(
+        "Bookmark",
+        back_populates="event",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+    )
+    announcements = db.relationship(
+        "EventAnnouncement",
+        back_populates="event",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+        order_by="EventAnnouncement.created_at.desc()",
+    )
+    feedbacks = db.relationship(
+        "EventFeedback",
+        back_populates="event",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+        order_by="EventFeedback.created_at.desc()",
+    )
 
     @property
     def active_registrations_count(self) -> int:
         """Count currently active ('registered') attendees."""
         return self.registrations.filter_by(status=Registration.STATUS_REGISTERED).count()
+
+    @property
+    def waitlisted_count(self) -> int:
+        """Count students currently waiting on the waitlist."""
+        return self.registrations.filter_by(status=Registration.STATUS_WAITLISTED).count()
 
     @property
     def available_spaces(self) -> int:
@@ -181,25 +247,47 @@ class Event(db.Model):
 
     @property
     def is_registration_open(self) -> bool:
-        """Return True when students can currently register for this event."""
+        """Return True when students can currently register directly for this event."""
         return (
             self.status == self.STATUS_PUBLISHED
             and self.time_phase == "upcoming"
             and not self.is_full
         )
 
+    @property
+    def is_waitlist_open(self) -> bool:
+        """Return True when students can join the waitlist for a full upcoming event."""
+        return (
+            self.status == self.STATUS_PUBLISHED
+            and self.time_phase == "upcoming"
+            and self.is_full
+        )
+
+    @property
+    def feedback_count(self) -> int:
+        """Total number of post-event reviews submitted."""
+        return self.feedbacks.count()
+
+    @property
+    def average_rating(self) -> float | None:
+        """Average 1-5 rating from verified attendees, or None if unrated."""
+        rows = self.feedbacks.all()
+        if not rows:
+            return None
+        return round(sum(r.rating for r in rows) / len(rows), 1)
+
     def __repr__(self) -> str:
         return f"<Event {self.id} {self.title!r} ({self.status})>"
 
 
 class Registration(db.Model):
-    """Student registration and attendance record for an event."""
+    """Student registration, waitlist, QR check-in, and attendance record."""
 
     __tablename__ = "registrations"
     __table_args__ = (
         UniqueConstraint("user_id", "event_id", name="uq_registration_user_event"),
         CheckConstraint(
-            "status IN ('registered', 'cancelled')",
+            "status IN ('registered', 'waitlisted', 'cancelled')",
             name="ck_registration_status",
         ),
         CheckConstraint(
@@ -210,6 +298,7 @@ class Registration(db.Model):
     )
 
     STATUS_REGISTERED = "registered"
+    STATUS_WAITLISTED = "waitlisted"
     STATUS_CANCELLED = "cancelled"
 
     ATTENDANCE_PENDING = "pending"
@@ -236,14 +325,21 @@ class Registration(db.Model):
     attendance_status = db.Column(
         db.String(20), nullable=False, default=ATTENDANCE_PENDING
     )
+    checkin_token = db.Column(
+        db.String(64),
+        unique=True,
+        nullable=False,
+        index=True,
+        default=generate_checkin_token,
+    )
 
     user = db.relationship("User", back_populates="registrations")
     event = db.relationship("Event", back_populates="registrations")
 
     @property
     def can_cancel(self) -> bool:
-        """Return True if registration is eligible for student cancellation."""
-        if self.status != self.STATUS_REGISTERED:
+        """Return True if registration or waitlist entry can be cancelled by the student."""
+        if self.status not in (self.STATUS_REGISTERED, self.STATUS_WAITLISTED):
             return False
         if self.event.status == Event.STATUS_CANCELLED:
             return False
@@ -251,8 +347,143 @@ class Registration(db.Model):
             return False
         return current_time() < self.event.start_datetime
 
+    @property
+    def can_submit_feedback(self) -> bool:
+        """Return True if the student attended the event and can leave feedback."""
+        return (
+            self.status == self.STATUS_REGISTERED
+            and self.attendance_status == self.ATTENDANCE_PRESENT
+            and self.event.status == Event.STATUS_PUBLISHED
+        )
+
     def __repr__(self) -> str:
         return (
             f"<Registration {self.id} user={self.user_id} "
             f"event={self.event_id} status={self.status}>"
         )
+
+
+class Bookmark(db.Model):
+    """Saved/bookmarked event for a student."""
+
+    __tablename__ = "bookmarks"
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_id", name="uq_bookmark_user_event"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    event_id = db.Column(
+        db.Integer,
+        db.ForeignKey("events.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    created_at = db.Column(db.DateTime, nullable=False, default=current_time)
+
+    user = db.relationship("User", back_populates="bookmarks")
+    event = db.relationship("Event", back_populates="bookmarks")
+
+
+class EventAnnouncement(db.Model):
+    """Administrative update/announcement attached to an event."""
+
+    __tablename__ = "event_announcements"
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(
+        db.Integer,
+        db.ForeignKey("events.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    author_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    title = db.Column(db.String(140), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=current_time)
+
+    event = db.relationship("Event", back_populates="announcements")
+    author = db.relationship("User")
+
+
+class EventFeedback(db.Model):
+    """Post-event student rating and review (restricted to verified attendees)."""
+
+    __tablename__ = "event_feedback"
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_id", name="uq_feedback_user_event"),
+        CheckConstraint("rating >= 1 AND rating <= 5", name="ck_feedback_rating_range"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(
+        db.Integer,
+        db.ForeignKey("events.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    rating = db.Column(db.Integer, nullable=False)
+    comment = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=current_time)
+
+    event = db.relationship("Event", back_populates="feedbacks")
+    user = db.relationship("User", back_populates="feedbacks")
+
+
+class Notification(db.Model):
+    """In-app notification and optional SMTP email delivery log."""
+
+    __tablename__ = "notifications"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    title = db.Column(db.String(160), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    category = db.Column(db.String(20), nullable=False, default="info")
+    link_url = db.Column(db.String(255), nullable=True)
+    is_read = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    emailed = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=current_time)
+
+    user = db.relationship("User", back_populates="notifications")
+
+
+class AuditLog(db.Model):
+    """Immutable administrative audit trail."""
+
+    __tablename__ = "audit_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    actor_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    action = db.Column(db.String(80), nullable=False, index=True)
+    target_type = db.Column(db.String(40), nullable=False)
+    target_id = db.Column(db.Integer, nullable=True)
+    details = db.Column(db.String(400), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=current_time, index=True)
+
+    actor = db.relationship("User", back_populates="audit_logs")

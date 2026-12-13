@@ -37,17 +37,39 @@
             <a class="nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}" href="{{ url_for('admin.dashboard') }}">Admin Dashboard</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link {% if request.endpoint in ['admin.events', 'admin.create_event_view', 'admin.edit_event_view', 'admin.attendees'] %}active{% endif %}" href="{{ url_for('admin.events') }}">Manage Events</a>
+            <a class="nav-link {% if request.endpoint in ['admin.events', 'admin.create_event_view', 'admin.edit_event_view', 'admin.attendees', 'admin.checkin_desk'] %}active{% endif %}" href="{{ url_for('admin.events') }}">Manage Events</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'admin.audit_logs' %}active{% endif %}" href="{{ url_for('admin.audit_logs') }}">Audit Log</a>
           </li>
         {% endif %}
       </ul>
 
       <div class="d-flex align-items-center gap-2">
         {% if current_user.is_authenticated %}
-          <span class="text-white-50 small d-none d-lg-inline me-1">
-            <i class="bi bi-person-circle me-1"></i>{{ current_user.full_name }}
-            <span class="badge bg-light text-dark ms-1 text-capitalize">{{ current_user.role }}</span>
-          </span>
+          <a
+            href="{{ url_for('auth.notifications') }}"
+            class="btn btn-outline-light btn-sm position-relative"
+            aria-label="Notifications"
+            title="Notifications"
+          >
+            <i class="bi bi-bell"></i>
+            {% set unread = current_user.unread_notifications_count %}
+            {% if unread > 0 %}
+              <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                {{ unread }}
+              </span>
+            {% endif %}
+          </a>
+          <a
+            href="{{ url_for('auth.profile') }}"
+            class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-1"
+            title="Account Profile"
+          >
+            <i class="bi bi-person-circle"></i>
+            <span class="d-none d-lg-inline">{{ current_user.full_name }}</span>
+            <span class="badge bg-light text-dark text-capitalize">{{ current_user.role }}</span>
+          </a>
           <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-outline-light btn-sm">

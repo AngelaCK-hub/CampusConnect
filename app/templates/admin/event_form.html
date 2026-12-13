@@ -13,7 +13,7 @@
     <div class="cc-card p-4 p-md-5">
       <h1 class="h3 fw-bold mb-1">{{ 'Edit Event' if is_edit else 'Create New Event' }}</h1>
       <p class="text-muted small mb-4">
-        {{ 'Update the schedule, venue, or capacity for this event.' if is_edit else 'Provide clear event details, schedule, and capacity before publishing.' }}
+        {{ 'Update the schedule, venue, or capacity for this event.' if is_edit else 'Provide clear event details, target audience, schedule, and capacity before publishing.' }}
       </p>
 
       <form method="post" novalidate data-loading-submit>
@@ -28,16 +28,23 @@
         </div>
 
         <div class="row g-3 mb-3">
-          <div class="col-md-6">
+          <div class="col-md-4">
             {{ form.category.label(class="form-label fw-semibold") }}
             {{ form.category(class="form-select" + (" is-invalid" if form.category.errors else "")) }}
             {% for error in form.category.errors %}
               <div class="invalid-feedback">{{ error }}</div>
             {% endfor %}
           </div>
-          <div class="col-md-6">
+          <div class="col-md-4">
+            {{ form.department.label(class="form-label fw-semibold") }}
+            {{ form.department(class="form-select" + (" is-invalid" if form.department.errors else "")) }}
+            {% for error in form.department.errors %}
+              <div class="invalid-feedback">{{ error }}</div>
+            {% endfor %}
+          </div>
+          <div class="col-md-4">
             {{ form.venue.label(class="form-label fw-semibold") }}
-            {{ form.venue(class="form-control" + (" is-invalid" if form.venue.errors else ""), placeholder="e.g. Main Auditorium, Block B") }}
+            {{ form.venue(class="form-control" + (" is-invalid" if form.venue.errors else ""), placeholder="e.g. Main Auditorium") }}
             {% for error in form.venue.errors %}
               <div class="invalid-feedback">{{ error }}</div>
             {% endfor %}

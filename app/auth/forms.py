@@ -1,4 +1,4 @@
-"""WTForms definitions for authentication."""
+"""WTForms definitions for authentication, profile, and password management."""
 
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, PasswordField, StringField, SubmitField
@@ -71,3 +71,44 @@ class LoginForm(FlaskForm):
     )
     remember_me = BooleanField("Keep me signed in")
     submit = SubmitField("Sign In")
+
+
+class ProfileForm(FlaskForm):
+    """Update authenticated user's display name."""
+
+    full_name = StringField(
+        "Full Name",
+        validators=[
+            DataRequired(message="Full name is required."),
+            Length(min=2, max=120, message="Full name must be 2 to 120 characters."),
+        ],
+    )
+    submit_profile = SubmitField("Save Profile")
+
+
+class ChangePasswordForm(FlaskForm):
+    """Change authenticated user's password after verifying current password."""
+
+    current_password = PasswordField(
+        "Current Password",
+        validators=[DataRequired(message="Current password is required.")],
+    )
+    new_password = PasswordField(
+        "New Password",
+        validators=[
+            DataRequired(message="New password is required."),
+            Length(min=8, max=128, message="Password must be at least 8 characters."),
+            Regexp(
+                r"^(?=.*[A-Za-z])(?=.*\d).+$",
+                message="Password must include at least one letter and one number.",
+            ),
+        ],
+    )
+    confirm_password = PasswordField(
+        "Confirm New Password",
+        validators=[
+            DataRequired(message="Please confirm your new password."),
+            EqualTo("new_password", message="New passwords must match."),
+        ],
+    )
+    submit_password = SubmitField("Update Password")

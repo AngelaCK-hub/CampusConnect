@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}QR Check-In Desk &middot; {{ event.title }} &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('admin.attendees', event_id=event.id) }}" class="text-decoration-none small text-muted">
+    <i class="bi bi-arrow-left me-1"></i>Back to Event Attendees
+  </a>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="cc-card p-4 p-md-5">
+      <h1 class="h3 fw-bold mb-1">QR Check-In Desk</h1>
+      <p class="text-muted small mb-4">
+        {{ event.title }} &middot; {{ event.start_datetime.strftime('%b %d, %Y %H:%M') }}
+      </p>
+
+      <form method="post" action="{{ url_for('admin.checkin_desk', event_id=event.id) }}" id="checkin-token-form" class="mb-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="checkin-token-input" class="form-label fw-semibold">Scan QR or Enter Check-In Pass Code</label>
+        <div class="input-group input-group-lg">
+          <input
+            type="text"
+            id="checkin-token-input"
+            name="token"
+            class="form-control font-monospace"
+            placeholder="Paste or scan student check-in code..."
+            autofocus
+            required
+          >
+          <button type="submit" class="btn btn-success fw-semibold px-4">
+            <i class="bi bi-check2-circle me-1"></i>Verify &amp; Check In
+          </button>
+        </div>
+      </form>
+
+      {% if checked_in_reg %}
+        <div class="alert alert-success">
+          <strong>Checked In:</strong> {{ checked_in_reg.user.full_name }} ({{ checked_in_reg.user.email }})
+        </div>
+      {% endif %}
+
+      <div class="border-top pt-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-semibold text-muted">Optional Camera QR Scanner</span>
+          <button type="button" id="start-qr-scanner-btn" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-camera me-1"></i>Start Camera Scan
+          </button>
+        </div>
+        <div id="qr-reader" class="rounded overflow-hidden" style="max-width: 360px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
+{% endblock %}

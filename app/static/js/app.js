@@ -28,6 +28,42 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  // Select-all checkbox for bulk attendee attendance actions
+  const selectAllCheckbox = document.getElementById("select-all-attendees");
+  if (selectAllCheckbox) {
+    selectAllCheckbox.addEventListener("change", () => {
+      document.querySelectorAll(".attendee-checkbox").forEach((box) => {
+        box.checked = selectAllCheckbox.checked;
+      });
+    });
+  }
+
+  // Optional camera QR scanner on Admin Check-In Desk
+  const scannerBtn = document.getElementById("start-qr-scanner-btn");
+  if (scannerBtn && typeof Html5Qrcode !== "undefined") {
+    scannerBtn.addEventListener("click", () => {
+      scannerBtn.disabled = true;
+      const qrScanner = new Html5Qrcode("qr-reader");
+      qrScanner
+        .start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: 220 },
+          (decodedText) => {
+            const input = document.getElementById("checkin-token-input");
+            const form = document.getElementById("checkin-token-form");
+            if (input && form) {
+              input.value = decodedText.trim();
+              qrScanner.stop().finally(() => form.submit());
+            }
+          },
+          () => {}
+        )
+        .catch(() => {
+          scannerBtn.disabled = false;
+        });
+    });
+  }
+
   // Initialize Admin Dashboard Charts if Chart.js and data blocks are present
   if (typeof Chart !== "undefined") {
     initAdminCharts();

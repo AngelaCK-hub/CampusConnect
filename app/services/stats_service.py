@@ -3,11 +3,18 @@
 from sqlalchemy import func
 
 from app.extensions import db
-from app.models import Event, Registration, User, current_time
+from app.models import (
+    Bookmark,
+    Event,
+    EventFeedback,
+    Registration,
+    User,
+    current_time,
+)
 
 
 def get_student_dashboard_data(user_id: int) -> dict:
-    """Compute personalised metrics and registration lists for a student."""
+    """Compute personalised metrics, waitlist, bookmarks, and registration lists for a student."""
     now = current_time()
     registrations = db.session.scalars(
         db.select(Registration)
@@ -23,6 +30,13 @@ def get_student_dashboard_data(user_id: int) -> dict:
         and r.event.status == Event.STATUS_PUBLISHED
         and r.event.end_datetime >= now
     ]
+    waitlisted_registrations = [
+        r
+        for r in registrations
+        if r.status == Registration.STATUS_WAITLISTED
+        and r.event.status == Event.STATUS_PUBLISHED
+        and r.event.end_datetime >= now
+    ]
     past_registrations = sorted(
         [
             r
@@ -34,6 +48,16 @@ def get_student_dashboard_data(user_id: int) -> dict:
         key=lambda r: r.event.start_datetime,
         reverse=True,
     )
+
+    bookmarked_events = db.session.scalars(
+        db.select(Event)
+        .join(Bookmark)
+        .where(
+            Bookmark.user_id == user_id,
+            Event.status != Event.STATUS_DRAFT,
+        )
+        .order_by(Event.start_datetime.asc())
+    ).all()
 
     active_count = sum(
         1 for r in registrations if r.status == Registration.STATUS_REGISTERED
@@ -51,7 +75,7 @@ def get_student_dashboard_data(user_id: int) -> dict:
     registered_active_event_ids = {
         r.event_id
         for r in registrations
-        if r.status == Registration.STATUS_REGISTERED
+        if r.status in (Registration.STATUS_REGISTERED, Registration.STATUS_WAITLISTED)
     }
     recommended_events = [
         e
@@ -68,9 +92,12 @@ def get_student_dashboard_data(user_id: int) -> dict:
 
     return {
         "upcoming_registrations": upcoming_registrations,
+        "waitlisted_registrations": waitlisted_registrations,
         "past_registrations": past_registrations,
         "all_registrations": registrations,
+        "bookmarked_events": bookmarked_events,
         "upcoming_count": len(upcoming_registrations),
+        "waitlisted_count": len(waitlisted_registrations),
         "active_count": active_count,
         "attended_count": attended_count,
         "cancelled_count": cancelled_count,
@@ -115,6 +142,14 @@ def get_admin_dashboard_data() -> dict:
         )
         or 0
     )
+    total_waitlisted = (
+        db.session.scalar(
+            db.select(func.count(Registration.id)).where(
+                Registration.status == Registration.STATUS_WAITLISTED
+            )
+        )
+        or 0
+    )
     present_count = (
         db.session.scalar(
             db.select(func.count(Registration.id)).where(
@@ -147,6 +182,10 @@ def get_admin_dashboard_data() -> dict:
     attendance_rate = (
         round((present_count / marked_total) * 100, 1) if marked_total > 0 else 0.0
     )
+
+    avg_rating_val = db.session.scalar(db.select(func.avg(EventFeedback.rating)))
+    average_rating = round(float(avg_rating_val), 1) if avg_rating_val is not None else None
+    feedback_total = db.session.scalar(db.select(func.count(EventFeedback.id))) or 0
 
     # Chart 1: Registrations by category
     category_rows = db.session.execute(
@@ -204,10 +243,13 @@ def get_admin_dashboard_data() -> dict:
             "upcoming_events": upcoming_events_count,
             "total_students": total_students,
             "total_active_registrations": total_active_registrations,
+            "total_waitlisted": total_waitlisted,
             "present_count": present_count,
             "absent_count": absent_count,
             "pending_count": pending_count,
             "attendance_rate": attendance_rate,
+            "average_rating": average_rating,
+            "feedback_total": feedback_total,
         },
         "category_chart": category_chart,
         "capacity_chart": capacity_chart,

@@ -2,20 +2,41 @@
 {% block title %}{{ event.title }} &middot; {{ config.APP_NAME }}{% endblock %}
 
 {% block content %}
-<div class="mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3">
   <a href="{{ url_for('events.list_events') }}" class="text-decoration-none small text-muted">
     <i class="bi bi-arrow-left me-1"></i>Back to Events Directory
   </a>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('events.download_ics', event_id=event.id) }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-calendar-plus me-1"></i>Add to Calendar (.ics)
+    </a>
+    {% if current_user.is_authenticated and current_user.is_student and event.status != 'draft' %}
+      <form method="post" action="{{ url_for('events.bookmark', event_id=event.id) }}" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ url_for('events.detail', event_id=event.id) }}">
+        <button type="submit" class="btn btn-sm {% if is_bookmarked %}btn-primary{% else %}btn-outline-primary{% endif %}">
+          <i class="bi {% if is_bookmarked %}bi-bookmark-fill{% else %}bi-bookmark{% endif %} me-1"></i>
+          {{ 'Saved' if is_bookmarked else 'Save Event' }}
+        </button>
+      </form>
+    {% endif %}
+  </div>
 </div>
 
 <div class="row g-4">
-  <div class="col-lg-8">
+  <div class="col-lg-8 d-flex flex-column gap-4">
     <div class="cc-card p-4 p-md-5">
       <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <span class="cc-badge cc-badge-category">{{ event.category }}</span>
+        <span class="badge bg-light text-secondary border">{{ event.department }}</span>
         <span class="cc-badge cc-badge-{{ event.display_status }}">{{ event.display_status_label }}</span>
         {% if event.display_status == 'ongoing' and event.is_full %}
           <span class="cc-badge cc-badge-full">Fully Booked</span>
+        {% endif %}
+        {% if event.average_rating %}
+          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+            <i class="bi bi-star-fill me-1"></i>{{ event.average_rating }} / 5 ({{ event.feedback_count }})
+          </span>
         {% endif %}
       </div>
 
@@ -55,9 +76,88 @@
       <h2 class="h5 fw-bold mb-2">About This Event</h2>
       <p class="text-secondary mb-0" style="white-space: pre-line;">{{ event.description }}</p>
     </div>
+
+    {% if announcements %}
+      <div class="cc-card p-4">
+        <h2 class="h5 fw-bold mb-3"><i class="bi bi-megaphone me-2 text-primary"></i>Event Announcements</h2>
+        <div class="d-flex flex-column gap-3">
+          {% for notice in announcements %}
+            <div class="border-start border-3 border-primary ps-3">
+              <div class="fw-semibold">{{ notice.title }}</div>
+              <p class="small text-secondary mb-1">{{ notice.message }}</p>
+              <div class="small text-muted">{{ notice.created_at.strftime('%b %d, %Y %H:%M') }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="cc-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold mb-0"><i class="bi bi-chat-square-quote me-2 text-primary"></i>Attendee Feedback</h2>
+        {% if event.average_rating %}
+          <span class="small fw-semibold text-muted">{{ event.average_rating }} / 5 average ({{ event.feedback_count }} review{{ '' if event.feedback_count == 1 else 's' }})</span>
+        {% endif %}
+      </div>
+
+      {% if user_registration and user_registration.can_submit_feedback %}
+        <form method="post" action="{{ url_for('events.submit_feedback', event_id=event.id) }}" class="border rounded-3 p-3 bg-light mb-4">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-2 align-items-end">
+            <div class="col-sm-4">
+              <label for="feedback-rating" class="form-label small fw-semibold">Your Rating</label>
+              <select id="feedback-rating" name="rating" class="form-select form-select-sm" required>
+                {% for star in [5, 4, 3, 2, 1] %}
+                  <option value="{{ star }}" {% if user_feedback and user_feedback.rating == star %}selected{% endif %}>
+                    {{ star }} Star{{ '' if star == 1 else 's' }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-sm-8">
+              <label for="feedback-comment" class="form-label small fw-semibold">Comment (Optional)</label>
+              <input
+                type="text"
+                id="feedback-comment"
+                name="comment"
+                class="form-control form-control-sm"
+                value="{{ user_feedback.comment or '' if user_feedback else '' }}"
+                placeholder="Share what you learned or enjoyed..."
+              >
+            </div>
+          </div>
+          <div class="mt-2 text-end">
+            <button type="submit" class="btn btn-sm btn-primary">
+              {{ 'Update Review' if user_feedback else 'Submit Review' }}
+            </button>
+          </div>
+        </form>
+      {% endif %}
+
+      {% if feedbacks %}
+        <div class="d-flex flex-column gap-3">
+          {% for fb in feedbacks %}
+            <div class="border-bottom pb-2">
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-semibold small">{{ fb.user.full_name }}</span>
+                <span class="small text-warning fw-semibold">
+                  {% for _ in range(fb.rating) %}<i class="bi bi-star-fill"></i>{% endfor %}
+                </span>
+              </div>
+              {% if fb.comment %}
+                <p class="small text-secondary mb-1">{{ fb.comment }}</p>
+              {% endif %}
+              <div class="small text-muted">{{ fb.created_at.strftime('%b %d, %Y') }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No attendee reviews yet. Verified attendees marked Present can rate this event.</p>
+      {% endif %}
+    </div>
   </div>
 
-  <div class="col-lg-4">
+  <div class="col-lg-4 d-flex flex-column gap-4">
     <div class="cc-card p-4">
       <h2 class="h5 fw-bold mb-3">Registration &amp; Capacity</h2>
 
@@ -82,6 +182,9 @@
 
       <p class="small text-muted mb-4">
         {{ event.active_registrations_count }} student{{ '' if event.active_registrations_count == 1 else 's' }} currently registered.
+        {% if event.waitlisted_count > 0 %}
+          <br>{{ event.waitlisted_count }} on waitlist.
+        {% endif %}
       </p>
 
       {% if event.status == 'cancelled' %}
@@ -97,6 +200,9 @@
           <a href="{{ url_for('admin.attendees', event_id=event.id) }}" class="btn btn-primary">
             <i class="bi bi-people me-1"></i>Manage Attendees
           </a>
+          <a href="{{ url_for('admin.checkin_desk', event_id=event.id) }}" class="btn btn-outline-primary">
+            <i class="bi bi-qr-code-scan me-1"></i>QR Check-In Desk
+          </a>
           <a href="{{ url_for('admin.edit_event_view', event_id=event.id) }}" class="btn btn-outline-secondary">
             <i class="bi bi-pencil me-1"></i>Edit Event
           </a>
@@ -108,6 +214,18 @@
             You are registered for this event.
             <div class="mt-1">Attendance status: <strong class="text-capitalize">{{ user_registration.attendance_status }}</strong></div>
           </div>
+          {% if qr_svg %}
+            <div class="border rounded-3 p-3 text-center bg-light mb-3">
+              <div class="small fw-semibold mb-2">Your Check-In QR Pass</div>
+              <div class="d-inline-block bg-white p-2 rounded border mb-2" style="max-width: 170px;">
+                {{ qr_svg|safe }}
+              </div>
+              <div class="small text-muted font-monospace mb-2">{{ user_registration.checkin_token[:12] }}...</div>
+              <a href="{{ url_for('events.checkin_pass', registration_id=user_registration.id) }}" class="btn btn-sm btn-outline-primary">
+                Open Printable Pass
+              </a>
+            </div>
+          {% endif %}
           {% if user_registration.can_cancel %}
             <form
               method="post"
@@ -126,6 +244,24 @@
           {% else %}
             <p class="small text-muted mb-0">Cancellation is closed for this registration.</p>
           {% endif %}
+        {% elif user_registration and user_registration.status == 'waitlisted' %}
+          <div class="alert alert-warning small mb-3">
+            <i class="bi bi-hourglass-split me-1"></i>
+            You are on the waitlist. You will be promoted automatically if a space opens.
+          </div>
+          {% if user_registration.can_cancel %}
+            <form
+              method="post"
+              action="{{ url_for('events.cancel', registration_id=user_registration.id) }}"
+              data-confirm="Leave the waitlist for '{{ event.title }}'?"
+            >
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ url_for('events.detail', event_id=event.id) }}">
+              <div class="d-grid">
+                <button type="submit" class="btn btn-outline-danger">Leave Waitlist</button>
+              </div>
+            </form>
+          {% endif %}
         {% else %}
           {% if event.is_registration_open %}
             <form
@@ -141,16 +277,29 @@
                 </button>
               </div>
             </form>
+          {% elif event.is_waitlist_open %}
+            <div class="alert alert-warning small mb-3">This event is currently fully booked.</div>
+            <form
+              method="post"
+              action="{{ url_for('events.waitlist', event_id=event.id) }}"
+              data-loading-submit
+            >
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ url_for('events.detail', event_id=event.id) }}">
+              <div class="d-grid">
+                <button type="submit" class="btn btn-warning fw-semibold">
+                  <i class="bi bi-hourglass-top me-1"></i>Join Waitlist
+                </button>
+              </div>
+            </form>
           {% elif event.time_phase == 'ongoing' %}
             <div class="alert alert-info small mb-0">Registration closed — event is currently ongoing.</div>
           {% elif event.time_phase == 'completed' %}
             <div class="alert alert-secondary small mb-0">This event has already ended.</div>
-          {% elif event.is_full %}
-            <div class="alert alert-warning small mb-0">This event is fully booked.</div>
           {% endif %}
         {% endif %}
       {% else %}
-        {% if event.is_registration_open %}
+        {% if event.is_registration_open or event.is_waitlist_open %}
           <div class="d-grid gap-2">
             <a href="{{ url_for('auth.login', next=url_for('events.detail', event_id=event.id)) }}" class="btn btn-primary">
               Sign In to Register
