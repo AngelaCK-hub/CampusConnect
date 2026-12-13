@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Browse Events &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Campus Events Directory</h1>
+    <p class="text-muted mb-0">Search and filter university workshops, lectures, career fairs, and student activities.</p>
+  </div>
+  {% if current_user.is_authenticated and current_user.is_admin %}
+    <a href="{{ url_for('admin.create_event_view') }}" class="btn btn-primary">
+      <i class="bi bi-plus-lg me-1"></i>Create Event
+    </a>
+  {% endif %}
+</div>
+
+<div class="cc-card p-3 p-md-4 mb-4">
+  <form method="get" action="{{ url_for('events.list_events') }}" class="row g-3 align-items-end">
+    <div class="col-md-4">
+      <label for="search-query" class="form-label small fw-semibold text-muted">Search Title or Description</label>
+      <div class="input-group">
+        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+        <input
+          type="text"
+          id="search-query"
+          name="q"
+          class="form-control"
+          value="{{ search }}"
+          placeholder="e.g. AI Workshop, Career Fair..."
+        >
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-md-3">
+      <label for="filter-category" class="form-label small fw-semibold text-muted">Category</label>
+      <select id="filter-category" name="category" class="form-select">
+        <option value="all" {% if selected_category == 'all' %}selected{% endif %}>All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-sm-6 col-md-2">
+      <label for="filter-date" class="form-label small fw-semibold text-muted">Date Window</label>
+      <select id="filter-date" name="date" class="form-select">
+        <option value="" {% if not selected_date %}selected{% endif %}>Any Date</option>
+        <option value="today" {% if selected_date == 'today' %}selected{% endif %}>Today</option>
+        <option value="week" {% if selected_date == 'week' %}selected{% endif %}>Next 7 Days</option>
+        <option value="upcoming" {% if selected_date == 'upcoming' %}selected{% endif %}>All Upcoming</option>
+        <option value="past" {% if selected_date == 'past' %}selected{% endif %}>Past Events</option>
+      </select>
+    </div>
+
+    <div class="col-sm-6 col-md-2">
+      <label for="filter-status" class="form-label small fw-semibold text-muted">Availability</label>
+      <select id="filter-status" name="status" class="form-select">
+        <option value="all" {% if selected_status == 'all' %}selected{% endif %}>All Statuses</option>
+        <option value="upcoming" {% if selected_status == 'upcoming' %}selected{% endif %}>Upcoming</option>
+        <option value="ongoing" {% if selected_status == 'ongoing' %}selected{% endif %}>Ongoing</option>
+        <option value="full" {% if selected_status == 'full' %}selected{% endif %}>Fully Booked</option>
+        <option value="completed" {% if selected_status == 'completed' %}selected{% endif %}>Completed</option>
+        <option value="cancelled" {% if selected_status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+      </select>
+    </div>
+
+    <div class="col-sm-6 col-md-1 d-grid">
+      <button type="submit" class="btn btn-primary fw-semibold">Filter</button>
+    </div>
+  </form>
+
+  {% if search or (selected_category and selected_category != 'all') or selected_date or (selected_status and selected_status != 'all') %}
+    <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center small">
+      <span class="text-muted">Showing {{ events|length }} matching event{{ '' if events|length == 1 else 's' }}.</span>
+      <a href="{{ url_for('events.list_events') }}" class="text-decoration-none">Clear all filters</a>
+    </div>
+  {% endif %}
+</div>
+
+{% if events %}
+  <div class="row g-4">
+    {% for event in events %}
+      {% include "partials/_event_card.html" %}
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="cc-empty-state">
+    <i class="bi bi-search d-block mb-2"></i>
+    <h2 class="h5 fw-bold">No matching events found</h2>
+    <p class="text-muted mb-3">Try adjusting your search keywords, category, or date filters.</p>
+    <a href="{{ url_for('events.list_events') }}" class="btn btn-outline-primary btn-sm">Reset Filters</a>
+  </div>
+{% endif %}
+{% endblock %}

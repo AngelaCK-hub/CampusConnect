@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Manage Events &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Event Management</h1>
+    <p class="text-muted mb-0">Create, edit, publish, cancel, and inspect attendees across all campus events.</p>
+  </div>
+  <a href="{{ url_for('admin.create_event_view') }}" class="btn btn-primary">
+    <i class="bi bi-plus-lg me-1"></i>Create New Event
+  </a>
+</div>
+
+<div class="cc-card p-3 mb-4">
+  <form method="get" action="{{ url_for('admin.events') }}" class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label for="admin-search" class="form-label small fw-semibold text-muted">Search Title or Venue</label>
+      <input type="text" id="admin-search" name="q" class="form-control" value="{{ search }}" placeholder="Search events...">
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <label for="admin-status" class="form-label small fw-semibold text-muted">Publication Status</label>
+      <select id="admin-status" name="status" class="form-select">
+        <option value="all" {% if selected_status == 'all' %}selected{% endif %}>All Statuses</option>
+        <option value="published" {% if selected_status == 'published' %}selected{% endif %}>Published</option>
+        <option value="draft" {% if selected_status == 'draft' %}selected{% endif %}>Draft</option>
+        <option value="cancelled" {% if selected_status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+      </select>
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <label for="admin-category" class="form-label small fw-semibold text-muted">Category</label>
+      <select id="admin-category" name="category" class="form-select">
+        <option value="all" {% if selected_category == 'all' %}selected{% endif %}>All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-1 d-grid">
+      <button type="submit" class="btn btn-outline-primary">Apply</button>
+    </div>
+  </form>
+</div>
+
+{% if events %}
+  <div class="cc-card overflow-hidden">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 cc-table">
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Schedule</th>
+            <th>Venue</th>
+            <th>Capacity</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for event in events %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ event.title }}</div>
+                <div class="small text-muted">{{ event.category }}</div>
+              </td>
+              <td class="small">
+                <div>{{ event.start_datetime.strftime('%b %d, %Y %H:%M') }}</div>
+                <div class="text-muted">to {{ event.end_datetime.strftime('%b %d, %Y %H:%M') }}</div>
+              </td>
+              <td class="small">{{ event.venue }}</td>
+              <td class="small">
+                <span class="fw-semibold">{{ event.active_registrations_count }}</span> / {{ event.capacity }}
+              </td>
+              <td>
+                <span class="cc-badge cc-badge-{{ event.display_status }}">
+                  {{ event.display_status_label }}
+                </span>
+              </td>
+              <td class="text-end">
+                <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                  <a href="{{ url_for('admin.attendees', event_id=event.id) }}" class="btn btn-sm btn-outline-primary" title="Manage Attendees">
+                    <i class="bi bi-people"></i> Attendees
+                  </a>
+
+                  {% if event.status != 'cancelled' %}
+                    <a href="{{ url_for('admin.edit_event_view', event_id=event.id) }}" class="btn btn-sm btn-outline-secondary" title="Edit Event">
+                      <i class="bi bi-pencil"></i>
+                    </a>
+                  {% endif %}
+
+                  {% if event.status == 'draft' %}
+                    <form method="post" action="{{ url_for('admin.publish_event_view', event_id=event.id) }}" class="d-inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-sm btn-success" title="Publish Event">Publish</button>
+                    </form>
+                  {% elif event.status == 'published' %}
+                    {% if event.active_registrations_count == 0 %}
+                      <form method="post" action="{{ url_for('admin.unpublish_event_view', event_id=event.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move back to Draft">Unpublish</button>
+                      </form>
+                    {% endif %}
+                    <form
+                      method="post"
+                      action="{{ url_for('admin.cancel_event_view', event_id=event.id) }}"
+                      class="d-inline"
+                      data-confirm="Cancel '{{ event.title }}'? Registered students will no longer be able to attend."
+                    >
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-sm btn-outline-warning" title="Cancel Event">Cancel</button>
+                    </form>
+                  {% endif %}
+
+                  {% if event.registrations.count() == 0 %}
+                    <form
+                      method="post"
+                      action="{{ url_for('admin.delete_event_view', event_id=event.id) }}"
+                      class="d-inline"
+                      data-confirm="Permanently delete '{{ event.title }}'?"
+                    >
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Event">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  <div class="cc-empty-state">
+    <i class="bi bi-calendar-range d-block mb-2"></i>
+    <h2 class="h5 fw-bold">No events found</h2>
+    <p class="text-muted mb-3">Create your first campus event to open student registrations.</p>
+    <a href="{{ url_for('admin.create_event_view') }}" class="btn btn-primary btn-sm">Create Event</a>
+  </div>
+{% endif %}
+{% endblock %}

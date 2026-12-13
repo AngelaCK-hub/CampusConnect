@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}{{ event.title }} &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('events.list_events') }}" class="text-decoration-none small text-muted">
+    <i class="bi bi-arrow-left me-1"></i>Back to Events Directory
+  </a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="cc-card p-4 p-md-5">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="cc-badge cc-badge-category">{{ event.category }}</span>
+        <span class="cc-badge cc-badge-{{ event.display_status }}">{{ event.display_status_label }}</span>
+        {% if event.display_status == 'ongoing' and event.is_full %}
+          <span class="cc-badge cc-badge-full">Fully Booked</span>
+        {% endif %}
+      </div>
+
+      <h1 class="h2 fw-bold mb-3">{{ event.title }}</h1>
+
+      <div class="row g-3 py-3 border-top border-bottom mb-4 small">
+        <div class="col-sm-6">
+          <div class="text-muted">Starts</div>
+          <div class="fw-semibold">
+            <i class="bi bi-calendar-event me-1 text-primary"></i>
+            {{ event.start_datetime.strftime('%A, %b %d, %Y at %H:%M') }}
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="text-muted">Ends</div>
+          <div class="fw-semibold">
+            <i class="bi bi-clock me-1 text-primary"></i>
+            {{ event.end_datetime.strftime('%A, %b %d, %Y at %H:%M') }}
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="text-muted">Venue</div>
+          <div class="fw-semibold">
+            <i class="bi bi-geo-alt me-1 text-primary"></i>
+            {{ event.venue }}
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="text-muted">Organiser</div>
+          <div class="fw-semibold">
+            <i class="bi bi-person-badge me-1 text-primary"></i>
+            {{ event.creator.full_name }}
+          </div>
+        </div>
+      </div>
+
+      <h2 class="h5 fw-bold mb-2">About This Event</h2>
+      <p class="text-secondary mb-0" style="white-space: pre-line;">{{ event.description }}</p>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="cc-card p-4">
+      <h2 class="h5 fw-bold mb-3">Registration &amp; Capacity</h2>
+
+      <div class="d-flex justify-content-between align-items-baseline mb-2">
+        <span class="text-muted small">Available Spaces</span>
+        <span class="fs-4 fw-bold text-dark">
+          {{ event.available_spaces }} <span class="fs-6 fw-normal text-muted">/ {{ event.capacity }}</span>
+        </span>
+      </div>
+
+      {% set pct = ((event.active_registrations_count / event.capacity) * 100)|round|int if event.capacity > 0 else 0 %}
+      <div class="progress cc-progress mb-3">
+        <div
+          class="progress-bar {% if event.is_full %}bg-warning{% else %}bg-primary{% endif %}"
+          role="progressbar"
+          style="width: {{ [pct, 100]|min }}%"
+          aria-valuenow="{{ pct }}"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        ></div>
+      </div>
+
+      <p class="small text-muted mb-4">
+        {{ event.active_registrations_count }} student{{ '' if event.active_registrations_count == 1 else 's' }} currently registered.
+      </p>
+
+      {% if event.status == 'cancelled' %}
+        <div class="alert alert-danger small mb-0">
+          <i class="bi bi-x-octagon me-1"></i>This event has been cancelled by the administration.
+        </div>
+      {% elif event.status == 'draft' %}
+        <div class="alert alert-secondary small mb-0">
+          <i class="bi bi-eye-slash me-1"></i>This event is currently a draft and not open to students.
+        </div>
+      {% elif current_user.is_authenticated and current_user.is_admin %}
+        <div class="d-grid gap-2">
+          <a href="{{ url_for('admin.attendees', event_id=event.id) }}" class="btn btn-primary">
+            <i class="bi bi-people me-1"></i>Manage Attendees
+          </a>
+          <a href="{{ url_for('admin.edit_event_view', event_id=event.id) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-pencil me-1"></i>Edit Event
+          </a>
+        </div>
+      {% elif current_user.is_authenticated and current_user.is_student %}
+        {% if user_registration and user_registration.status == 'registered' %}
+          <div class="alert alert-success small mb-3">
+            <i class="bi bi-check-circle-fill me-1"></i>
+            You are registered for this event.
+            <div class="mt-1">Attendance status: <strong class="text-capitalize">{{ user_registration.attendance_status }}</strong></div>
+          </div>
+          {% if user_registration.can_cancel %}
+            <form
+              method="post"
+              action="{{ url_for('events.cancel', registration_id=user_registration.id) }}"
+              data-confirm="Cancel your registration for '{{ event.title }}'?"
+              data-loading-submit
+            >
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ url_for('events.detail', event_id=event.id) }}">
+              <div class="d-grid">
+                <button type="submit" class="btn btn-outline-danger">
+                  <i class="bi bi-x-circle me-1"></i>Cancel Registration
+                </button>
+              </div>
+            </form>
+          {% else %}
+            <p class="small text-muted mb-0">Cancellation is closed for this registration.</p>
+          {% endif %}
+        {% else %}
+          {% if event.is_registration_open %}
+            <form
+              method="post"
+              action="{{ url_for('events.register', event_id=event.id) }}"
+              data-loading-submit
+            >
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ url_for('events.detail', event_id=event.id) }}">
+              <div class="d-grid">
+                <button type="submit" class="btn btn-primary btn-lg fw-semibold">
+                  <i class="bi bi-check2-square me-1"></i>Register for Event
+                </button>
+              </div>
+            </form>
+          {% elif event.time_phase == 'ongoing' %}
+            <div class="alert alert-info small mb-0">Registration closed — event is currently ongoing.</div>
+          {% elif event.time_phase == 'completed' %}
+            <div class="alert alert-secondary small mb-0">This event has already ended.</div>
+          {% elif event.is_full %}
+            <div class="alert alert-warning small mb-0">This event is fully booked.</div>
+          {% endif %}
+        {% endif %}
+      {% else %}
+        {% if event.is_registration_open %}
+          <div class="d-grid gap-2">
+            <a href="{{ url_for('auth.login', next=url_for('events.detail', event_id=event.id)) }}" class="btn btn-primary">
+              Sign In to Register
+            </a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-outline-secondary btn-sm">
+              New Student? Register Account
+            </a>
+          </div>
+        {% else %}
+          <div class="alert alert-secondary small mb-0">
+            Registration is currently closed ({{ event.display_status_label }}).
+          </div>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

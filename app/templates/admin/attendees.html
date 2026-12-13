@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Attendees &middot; {{ event.title }} &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('admin.events') }}" class="text-decoration-none small text-muted">
+    <i class="bi bi-arrow-left me-1"></i>Back to Manage Events
+  </a>
+</div>
+
+<div class="cc-card p-4 mb-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="cc-badge cc-badge-category">{{ event.category }}</span>
+        <span class="cc-badge cc-badge-{{ event.display_status }}">{{ event.display_status_label }}</span>
+      </div>
+      <h1 class="h3 fw-bold mb-1">{{ event.title }}</h1>
+      <p class="text-muted small mb-0">
+        <i class="bi bi-calendar-event me-1"></i>{{ event.start_datetime.strftime('%b %d, %Y %H:%M') }}
+        &middot;
+        <i class="bi bi-geo-alt me-1"></i>{{ event.venue }}
+      </p>
+    </div>
+    <div class="text-md-end">
+      <div class="small text-muted">Capacity Filled</div>
+      <div class="fs-3 fw-bold">{{ active_registrations|length }} / {{ event.capacity }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-4">
+    <div class="cc-card cc-kpi-card kpi-success p-3">
+      <div class="small text-muted fw-semibold">Present</div>
+      <div class="cc-kpi-value mt-1">{{ present_count }}</div>
+    </div>
+  </div>
+  <div class="col-4">
+    <div class="cc-card cc-kpi-card kpi-warning p-3">
+      <div class="small text-muted fw-semibold">Absent</div>
+      <div class="cc-kpi-value mt-1">{{ absent_count }}</div>
+    </div>
+  </div>
+  <div class="col-4">
+    <div class="cc-card cc-kpi-card p-3">
+      <div class="small text-muted fw-semibold">Pending</div>
+      <div class="cc-kpi-value mt-1">{{ pending_count }}</div>
+    </div>
+  </div>
+</div>
+
+<section class="mb-5">
+  <h2 class="h5 fw-bold mb-3">Registered Attendees ({{ active_registrations|length }})</h2>
+  {% if active_registrations %}
+    <div class="cc-card overflow-hidden">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 cc-table">
+          <thead>
+            <tr>
+              <th>Student Name</th>
+              <th>Email</th>
+              <th>Registered On</th>
+              <th>Attendance</th>
+              <th class="text-end">Mark Attendance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for reg in active_registrations %}
+              <tr>
+                <td class="fw-semibold">{{ reg.user.full_name }}</td>
+                <td class="small text-muted">{{ reg.user.email }}</td>
+                <td class="small">{{ reg.registration_date.strftime('%b %d, %Y %H:%M') }}</td>
+                <td>
+                  {% if reg.attendance_status == 'present' %}
+                    <span class="badge bg-success">Present</span>
+                  {% elif reg.attendance_status == 'absent' %}
+                    <span class="badge bg-danger">Absent</span>
+                  {% else %}
+                    <span class="badge bg-secondary">Pending</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  {% if event.status == 'published' %}
+                    <div class="d-inline-flex gap-1">
+                      <form method="post" action="{{ url_for('admin.mark_attendance', registration_id=reg.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="attendance_status" value="present">
+                        <button type="submit" class="btn btn-sm {% if reg.attendance_status == 'present' %}btn-success{% else %}btn-outline-success{% endif %}">
+                          Present
+                        </button>
+                      </form>
+                      <form method="post" action="{{ url_for('admin.mark_attendance', registration_id=reg.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="attendance_status" value="absent">
+                        <button type="submit" class="btn btn-sm {% if reg.attendance_status == 'absent' %}btn-danger{% else %}btn-outline-danger{% endif %}">
+                          Absent
+                        </button>
+                      </form>
+                      <form method="post" action="{{ url_for('admin.mark_attendance', registration_id=reg.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="attendance_status" value="pending">
+                        <button type="submit" class="btn btn-sm {% if reg.attendance_status == 'pending' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">
+                          Pending
+                        </button>
+                      </form>
+                    </div>
+                  {% else %}
+                    <span class="small text-muted">Attendance locked ({{ event.status }})</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% else %}
+    <div class="cc-empty-state">
+      <i class="bi bi-people d-block mb-2"></i>
+      <h3 class="h5 fw-bold">No active attendees yet</h3>
+      <p class="text-muted mb-0">Students who register for this event will appear here.</p>
+    </div>
+  {% endif %}
+</section>
+
+{% if cancelled_registrations %}
+  <section>
+    <h2 class="h6 fw-bold text-muted mb-2">Cancelled Registrations ({{ cancelled_registrations|length }})</h2>
+    <div class="cc-card overflow-hidden">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 cc-table">
+          <thead>
+            <tr>
+              <th>Student Name</th>
+              <th>Email</th>
+              <th>Last Updated</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for reg in cancelled_registrations %}
+              <tr>
+                <td>{{ reg.user.full_name }}</td>
+                <td class="small text-muted">{{ reg.user.email }}</td>
+                <td class="small text-muted">{{ reg.registration_date.strftime('%b %d, %Y %H:%M') }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}
